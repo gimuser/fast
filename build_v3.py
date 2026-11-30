@@ -152,3 +152,5 @@ box(s,4.42,6.02,4.45,.62,N,N); tx(s,4.58,6.1,4.13,.42,'MERCI  •  QUESTIONS ?',
 P.core_properties.title='La méthode FAST — Analyse fonctionnelle'; P.core_properties.subject='Présentation pédagogique en français sur la méthode FAST'; P.core_properties.author='Présentation académique'
 P.save('v3.pptx')
 check=Presentation('v3.pptx'); assert len(check.slides)==14
+
+# Reproducible FAST v3 builder; 14-slide 16:9 academic deck.
