@@ -3,10 +3,10 @@
 Repository for the French presentation on the FAST functional-analysis method.
 
 ## Files
-- `Presentation_Methode_FAST.pptx`: source presentation committed at the repository root.
-- `fast_generate.py`: reproducible Python editing/generation script.
-- `FAST_Presentation_Methode_FAST.pptx`: generated presentation output.
-- `logo.png`: real logo asset reserved for a later update; it is intentionally not inserted yet.
+- `Presentation_Methode_FAST.pptx`: original source presentation.
+- `fast_generate.py`: reproducible redesign script.
+- `v2.pptx`: redesigned Swiss-minimalist academic presentation.
+- `logo.png`: existing asset reserved for a later update; the real logo is not inserted.
 
 ## Presentation context
 - University: Université Sultan Moulay Slimane (USMS)
@@ -15,20 +15,16 @@ Repository for the French presentation on the FAST functional-analysis method.
 - Language and format: French, widescreen 16:9
 - Oral duration: approximately 15–20 minutes, two presenters
 
-## Generate the updated deck
-Install:
+## Design system in v2
+- White background; navy titles (#17365D), blue accents (#2784C7), dark-grey body text (#252B33).
+- Aptos typography with consistent title treatment.
+- Restrained spacing and a subtle slide-number footer.
+- Existing scientific content, slide order, diagrams and 16:9 format are preserved.
+- Neutral `LOGO — À INSÉRER` placeholder remains on the cover; no institutional logo is fabricated.
+
+## Generate locally
 ```bash
 python3 -m pip install python-pptx
-```
-
-Run from the repository root:
-```bash
 python3 fast_generate.py Presentation_Methode_FAST.pptx
 ```
-
-Expected output: `FAST_Presentation_Methode_FAST.pptx`.
-
-## Current status
-The generator now places one neutral `LOGO — À INSÉRER` placeholder on the title slide. The actual `logo.png` file is deliberately deferred until a later update. The generator preserves the source slide order, dimensions, backgrounds, and existing content. It also corrects title-slide contrast and restores readable text contrast on the summary slide (slide 11). The generated PowerPoint has been built, validated as a 12-slide 16:9 deck, and visually checked.
-
-Do not fabricate or imitate an official logo. Preserve the French content, original slide order, core FAST-method material, 16:9 format, and white-background design. Avoid covering existing titles, diagrams, or content.
+Output: `v2.pptx`. GitHub Actions also builds, validates and commits this file to `main`.
