@@ -1,0 +1,59 @@
+name: Build improved FAST v3 presentation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'build_v3.py'
+      - '.github/workflows/build-fast-v3.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: fast-v3-build
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install python-pptx
+        run: python -m pip install --upgrade pip python-pptx
+      - name: Generate v3
+        run: python build_v3.py
+      - name: Validate PowerPoint
+        run: |
+          python - <<'PY'
+          from pptx import Presentation
+          p = Presentation("v3.pptx")
+          assert len(p.slides) == 14
+          assert abs(p.slide_width / p.slide_height - 16 / 9) < 0.03
+          print("Validated v3.pptx:", len(p.slides), "slides, 16:9")
+          PY
+      - name: Commit v3 to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git rebase origin/main
+          git add v3.pptx
+          if git diff --cached --quiet; then
+            echo "No v3 changes to commit."
+          else
+            git commit -m "Add improved FAST presentation v3"
+            git push origin HEAD:main
+          fi
+      - name: Upload presentation artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FAST-v3
+          path: v3.pptx
+          if-no-files-found: error
