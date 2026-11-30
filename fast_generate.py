@@ -1,22 +1,31 @@
 #!/usr/bin/env python3
-"""Generate the edited FAST presentation from the committed source deck."""
+"""Build v2.pptx: a clean Swiss-minimalist academic redesign of the FAST deck.
+
+The source slide order and French scientific content are preserved. The script
+normalizes typography, colors, title treatment, spacing inside text frames and
+a restrained footer, while retaining existing diagrams and visual assets.
+"""
 from pathlib import Path
 import sys
 
 try:
     from pptx import Presentation
     from pptx.dml.color import RGBColor
-    from pptx.enum.shapes import MSO_SHAPE, MSO_SHAPE_TYPE
+    from pptx.enum.shapes import MSO_SHAPE
     from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
     from pptx.util import Inches, Pt
 except ImportError:
     raise SystemExit("Install dependency: python3 -m pip install python-pptx")
 
-NAVY = RGBColor(22, 54, 92)
-GREY = RGBColor(90, 100, 112)
-PALE_BLUE = RGBColor(244, 248, 252)
-BORDER_BLUE = RGBColor(151, 174, 199)
-OUT = "FAST_Presentation_Methode_FAST.pptx"
+NAVY = RGBColor(23, 54, 93)       # #17365D
+BLUE = RGBColor(39, 132, 199)     # #2784C7
+PALE_BLUE = RGBColor(234, 240, 247)
+TEXT = RGBColor(37, 43, 51)       # #252B33
+MUTED = RGBColor(91, 102, 115)
+WHITE = RGBColor(255, 255, 255)
+LIGHT_LINE = RGBColor(220, 228, 237)
+OUT = "v2.pptx"
+FONT = "Aptos"
 
 
 def remove_shape(shape):
@@ -24,62 +33,128 @@ def remove_shape(shape):
     element.getparent().remove(element)
 
 
+def shape_fill_rgb(shape):
+    try:
+        if shape.fill.type is not None and shape.fill.fore_color.type is not None:
+            return shape.fill.fore_color.rgb
+    except (AttributeError, TypeError, ValueError):
+        pass
+    return None
+
+
 def add_logo_placeholder(slide):
-    """Reserve a clean logo area without inventing an institutional logo."""
+    """Keep the previously requested neutral logo placeholder; never fake a logo."""
+    if any("LOGO" in getattr(s, "text", "").upper() for s in slide.shapes):
+        return
     shape = slide.shapes.add_shape(
         MSO_SHAPE.ROUNDED_RECTANGLE,
-        Inches(0.35), Inches(0.12), Inches(1.45), Inches(0.62)
+        Inches(0.42), Inches(0.18), Inches(1.22), Inches(0.54)
     )
     shape.fill.solid()
     shape.fill.fore_color.rgb = PALE_BLUE
-    shape.line.color.rgb = BORDER_BLUE
-    shape.line.width = Pt(1.1)
-
+    shape.line.color.rgb = LIGHT_LINE
+    shape.line.width = Pt(0.8)
     tf = shape.text_frame
     tf.clear()
     tf.word_wrap = True
     tf.vertical_anchor = MSO_ANCHOR.MIDDLE
-
+    tf.margin_left = Inches(0.04)
+    tf.margin_right = Inches(0.04)
+    tf.margin_top = Inches(0.02)
+    tf.margin_bottom = Inches(0.02)
     p = tf.paragraphs[0]
     p.alignment = PP_ALIGN.CENTER
     r = p.add_run()
     r.text = "LOGO"
-    r.font.name = "Aptos Display"
-    r.font.size = Pt(15)
+    r.font.name = FONT
+    r.font.size = Pt(12)
     r.font.bold = True
     r.font.color.rgb = NAVY
-
     p2 = tf.add_paragraph()
     p2.alignment = PP_ALIGN.CENTER
     p2.space_before = Pt(0)
     r2 = p2.add_run()
     r2.text = "À INSÉRER"
-    r2.font.name = "Aptos"
-    r2.font.size = Pt(6.5)
-    r2.font.color.rgb = GREY
+    r2.font.name = FONT
+    r2.font.size = Pt(6)
+    r2.font.color.rgb = MUTED
 
 
-def recolor_textbox(shape, color):
+def get_font_size(shape):
+    sizes = []
+    if not getattr(shape, "has_text_frame", False):
+        return 0
+    for p in shape.text_frame.paragraphs:
+        for r in p.runs:
+            if r.font.size:
+                sizes.append(r.font.size.pt)
+    return max(sizes, default=0)
+
+
+def normalize_text(shape, is_title=False, preserve_white=False):
     if not getattr(shape, "has_text_frame", False):
         return
-    for paragraph in shape.text_frame.paragraphs:
-        for run in paragraph.runs:
-            run.font.color.rgb = color
+    tf = shape.text_frame
+    tf.word_wrap = True
+    # Small, consistent internal padding without changing slide geometry.
+    tf.margin_left = max(tf.margin_left or 0, Inches(0.04))
+    tf.margin_right = max(tf.margin_right or 0, Inches(0.04))
+    tf.margin_top = max(tf.margin_top or 0, Inches(0.025))
+    tf.margin_bottom = max(tf.margin_bottom or 0, Inches(0.025))
+    for p in tf.paragraphs:
+        for run in p.runs:
+            run.font.name = FONT
+            if is_title:
+                run.font.color.rgb = NAVY
+                run.font.bold = True
+                if run.font.size is None or run.font.size.pt < 26:
+                    run.font.size = Pt(28)
+            elif preserve_white:
+                run.font.color.rgb = WHITE
+            else:
+                run.font.color.rgb = TEXT
+                if run.font.size and run.font.size.pt < 10:
+                    run.font.size = Pt(10)
+
+
+def add_footer(slide, number, width):
+    # Avoid duplicating a footer if a previous version already has a slide marker.
+    marker = f"{number:02d} /"
+    if any(marker in getattr(s, "text", "") for s in slide.shapes):
+        return
+    y = Inches(7.17)
+    line = slide.shapes.add_shape(
+        MSO_SHAPE.RECTANGLE, Inches(0.62), y, width - Inches(1.24), Pt(0.7)
+    )
+    line.fill.solid()
+    line.fill.fore_color.rgb = LIGHT_LINE
+    line.line.fill.background()
+    box = slide.shapes.add_textbox(width - Inches(1.12), Inches(7.19),
+                                  Inches(0.48), Inches(0.18))
+    p = box.text_frame.paragraphs[0]
+    p.alignment = PP_ALIGN.RIGHT
+    r = p.add_run()
+    r.text = f"{number:02d}"
+    r.font.name = FONT
+    r.font.size = Pt(8)
+    r.font.color.rgb = MUTED
 
 
 def main():
     if len(sys.argv) < 2:
-        raise SystemExit("Usage: python3 fast_generate.py <original_pptx_path>")
+        raise SystemExit("Usage: python fast_generate.py <source_pptx>")
     source = Path(sys.argv[1]).expanduser()
     if not source.is_file():
         raise SystemExit(f"Input PowerPoint not found: {source}")
 
     prs = Presentation(str(source))
-    if len(prs.slides) < 11:
-        raise SystemExit("Unexpected source deck: expected at least 11 slides.")
+    if len(prs.slides) < 10:
+        raise SystemExit("Unexpected source deck: expected at least 10 slides.")
+    width, height = prs.slide_width, prs.slide_height
+    if abs(width / height - 16 / 9) > 0.03:
+        raise SystemExit("Expected a 16:9 widescreen source presentation.")
 
-    # Slide 1: replace the university-name text in the reserved logo area,
-    # and remove the duplicate programme label added by the first draft.
+    # Retain the established neutral logo placeholder on the cover.
     first = prs.slides[0]
     for shape in list(first.shapes):
         txt = getattr(shape, "text", "").strip()
@@ -87,39 +162,73 @@ def main():
             remove_shape(shape)
         elif txt == "Master Data Science et Sécurité des Systèmes d’Information" and shape.left / 914400 < 2.2:
             remove_shape(shape)
-
     add_logo_placeholder(first)
 
-    # Improve contrast on the title slide while preserving its layout.
-    for shape in first.shapes:
-        txt = getattr(shape, "text", "").strip()
-        if txt.startswith("LA MÉTHODE"):
-            recolor_textbox(shape, NAVY)
-        elif txt in ("Function Analysis System Technique",
-                     "De l’expression du besoin à l’analyse des fonctions"):
-            recolor_textbox(shape, GREY)
+    for slide_index, slide in enumerate(prs.slides):
+        # A white canvas is the consistent base for the Swiss-minimalist system.
+        try:
+            slide.background.fill.solid()
+            slide.background.fill.fore_color.rgb = WHITE
+        except (AttributeError, TypeError):
+            pass
 
-    # Slide 11: the source used white text on a white background for the
-    # summary title and three key messages. Restore readable contrast.
-    summary = prs.slides[10]
-    for shape in summary.shapes:
-        txt = getattr(shape, "text", "").strip()
-        if not txt:
-            continue
-        if txt in ("À retenir",
-                   "FAST transforme un besoin en fonctions organisées.",
-                   "Les questions Pourquoi ? et Comment ? structurent le diagramme.",
-                   "Les solutions techniques sont choisies après l’analyse des fonctions."):
-            recolor_textbox(shape, NAVY)
-        elif txt.startswith("Question à la classe"):
-            recolor_textbox(shape, GREY)
+        # Identify a slide heading conservatively: a text object near the top
+        # with the largest type, excluding the cover's main title treatment.
+        text_shapes = [s for s in slide.shapes
+                       if getattr(s, "has_text_frame", False)
+                       and getattr(s, "text", "").strip()]
+        title_shape = None
+        if slide_index > 0:
+            candidates = [s for s in text_shapes if s.top < Inches(1.55)]
+            if candidates:
+                title_shape = max(candidates, key=lambda s: (get_font_size(s), -s.top))
+
+        for shape in slide.shapes:
+            if not getattr(shape, "has_text_frame", False):
+                continue
+            txt = getattr(shape, "text", "").strip()
+            if not txt:
+                continue
+            fill_rgb = shape_fill_rgb(shape)
+            dark_filled = fill_rgb in (NAVY, BLUE)
+            is_title = shape is title_shape
+            normalize_text(shape, is_title=is_title, preserve_white=dark_filled)
+
+        # Correct known contrast issues from the source deck.
+        if slide_index == 0:
+            for shape in slide.shapes:
+                txt = getattr(shape, "text", "").strip()
+                if txt.startswith("LA MÉTHODE"):
+                    normalize_text(shape, is_title=True)
+                elif txt in ("Function Analysis System Technique",
+                             "De l’expression du besoin à l’analyse des fonctions"):
+                    for p in shape.text_frame.paragraphs:
+                        for run in p.runs:
+                            run.font.color.rgb = MUTED
+        if slide_index == 10:
+            for shape in slide.shapes:
+                txt = getattr(shape, "text", "").strip()
+                if txt in (
+                    "À retenir",
+                    "FAST transforme un besoin en fonctions organisées.",
+                    "Les questions Pourquoi ? et Comment ? structurent le diagramme.",
+                    "Les solutions techniques sont choisies après l’analyse des fonctions."
+                ):
+                    normalize_text(shape, is_title=(txt == "À retenir"))
+
+        # Add a restrained, consistent page marker on content slides only.
+        if slide_index > 0:
+            add_footer(slide, slide_index + 1, width)
 
     prs.save(OUT)
-    print(f"[OK] Created: {OUT}")
-    print(f"[INFO] Slides preserved: {len(prs.slides)}")
-    print("[INFO] Original slide dimensions, backgrounds, order and content preserved.")
-    print("[INFO] Logo placeholder added; real logo intentionally deferred.")
-    print("[INFO] Title and summary slide contrast corrected.")
+    # Re-open the output to catch corrupt or incomplete PPTX files.
+    check = Presentation(OUT)
+    assert len(check.slides) == len(prs.slides)
+    assert abs(check.slide_width / check.slide_height - 16 / 9) < 0.03
+    print(f"[OK] Created and validated {OUT}")
+    print(f"[INFO] Slides preserved: {len(check.slides)}")
+    print("[INFO] French content and slide order retained; neutral logo placeholder retained.")
+    print("[INFO] Applied Aptos typography, navy/blue palette, white canvas and restrained footer.")
 
 
 if __name__ == "__main__":
