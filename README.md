@@ -28,3 +28,11 @@ python3 -m pip install python-pptx
 python3 fast_generate.py Presentation_Methode_FAST.pptx
 ```
 Output: `v2.pptx`. GitHub Actions also builds, validates and commits this file to `main`.
+
+
+## Improved presentation v3
+- `v3.pptx`: revised 14-slide academic presentation with a clearer FAST explanation, corrected HOW/WHY/WHEN logic, a more developed student-record case study, and methodological references.
+- `build_v3.py`: reproducible PowerPoint generator.
+- `.github/workflows/build-fast-v3.yml`: automatic generation, validation, commit, and artifact publication.
+
+Generate locally with `python -m pip install python-pptx` followed by `python build_v3.py`.
