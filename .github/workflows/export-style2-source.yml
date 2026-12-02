@@ -1,0 +1,40 @@
+name: Export style2 source files
+on:
+  push:
+    paths:
+      - ".github/workflows/export-style2-source.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package original source files
+        run: |
+          mkdir -p source
+          cp style2.pptx logo.png source/
+          python - <<'PY'
+          from pptx import Presentation
+          import json
+          p = Presentation("style2.pptx")
+          slides = []
+          for i, s in enumerate(p.slides, 1):
+              blocks=[]
+              for sh in s.shapes:
+                  if getattr(sh, "has_text_frame", False):
+                      t=" ".join(x.text for x in sh.text_frame.paragraphs).strip()
+                      if t: blocks.append(t)
+                  if getattr(sh, "has_table", False):
+                      for row in sh.table.rows:
+                          blocks.append(" | ".join(c.text for c in row.cells))
+              slides.append({"slide": i, "texts": blocks})
+          with open("source/slide_inventory.json","w",encoding="utf-8") as f:
+              json.dump({"slide_count":len(slides),"slides":slides},f,ensure_ascii=False,indent=2)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: style2-source-inspection
+          path: source/
+          retention-days: 3
