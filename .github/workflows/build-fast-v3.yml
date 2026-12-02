@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'build_v3.py'
+      - 'fast_generate_style3.py'
       - '.github/workflows/build-fast-v3.yml'
   workflow_dispatch:
 
@@ -27,6 +28,18 @@ jobs:
           python-version: '3.11'
       - name: Install python-pptx
         run: python -m pip install --upgrade pip python-pptx
+      - name: Inspect Style 2 source files for Style 3
+        run: |
+          python fast_generate_style3.py
+      - name: Upload Style 2 inspection bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: style2-source-inspection
+          path: |
+            style2-source.pptx
+            logo-source.png
+            style2_inventory.json
+          if-no-files-found: error
       - name: Generate v3
         run: python build_v3.py
       - name: Validate PowerPoint
